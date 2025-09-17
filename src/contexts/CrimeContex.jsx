@@ -5,13 +5,13 @@ const CrimeContext = createContext();
 
 const DEFAULT_FILTERS = {
   crime_type: "HURTO_PERSONAS",
-  variable: "gender",
-  year: 2022,
-  department_code: 5,
+  year: null,
+  department_code: null,
+  variable:"gender"
 };
 
 const CrimeProvider = ({ children }) => {
-  const location = useLocation(); // Get current path
+  const location = useLocation();
   const [crimeByYears, setCrimeByYears] = useState([]);
   const [crimeByDepartment, setCrimeByDepartment] = useState([]);
   const [crimeByMonths, setCrimeByMonths] = useState([]);
@@ -19,74 +19,122 @@ const CrimeProvider = ({ children }) => {
   const [isYearView, setIsYearView] = useState(true);
   const [isDepartmentView, setIsDepartmentView] = useState(true);
   const [municiCode, SetMuniciCode] = useState(null);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState(DEFAULT_FILTERS);
-
   const abortControllerRef = useRef(null);
+  const cacheRef = useRef({}); // ✅ Cache all responses here
+  const inFlightRequestsRef = useRef({}); // ✅ Track in-progress requests
 
-  // Fetch initial years & department data
+  // 🔹 Generic fetch with cache + deduplication (no per-request abort now)
+  const fetchWithCache = async (url, payload) => {
+    const cacheKey = `${url}-${JSON.stringify(payload)}`;
+
+    // 1. If response already cached → return it
+    if (cacheRef.current[cacheKey]) {
+      return cacheRef.current[cacheKey];
+    }
+
+    // 2. If request already in-flight → reuse its promise
+    if (inFlightRequestsRef.current[cacheKey]) {
+      return inFlightRequestsRef.current[cacheKey];
+    }
+
+    // 3. Otherwise, make a new request (no AbortController here)
+    const requestPromise = fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Failed request: ${url}`);
+        const data = await res.json();
+        cacheRef.current[cacheKey] = data; // ✅ Save in cache
+        return data;
+      })
+      .catch((err) => {
+        console.error("❌ Fetch error:", err);
+        throw err;
+      })
+      .finally(() => {
+        delete inFlightRequestsRef.current[cacheKey]; // cleanup
+      });
+
+    inFlightRequestsRef.current[cacheKey] = requestPromise;
+    return requestPromise;
+  };
+
+  // 🔹 Fetch initial years & department data
   const fetchInitialData = async () => {
     if (abortControllerRef.current) abortControllerRef.current.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+    abortControllerRef.current = new AbortController();
 
     setLoading(true);
     setError(null);
 
+    if (selectedFilter.year) return;
+
     try {
-      const headers = { "Content-Type": "application/json" };
-      const [yearsRes, deptRes] = await Promise.all([
-        fetch("https://buddhi-group-be.onrender.com/crime_type_by_years", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
+      const variables = ["gender", "age_group", "weapons_types"];
+
+      const YearsPromise = variables.map((variable) =>
+        fetchWithCache(
+          "https://buddhi-group-be.onrender.com/crime_type_by_years",
+          {
             crime_type: selectedFilter.crime_type,
-            variable: selectedFilter.variable,
-          }),
-          signal: controller.signal,
-        }),
-        fetch("https://buddhi-group-be.onrender.com/crime_type_by_department", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
+            variable,
+          }
+        )
+      );
+
+      const DepartmentPromise = variables.map((variable) =>
+        fetchWithCache(
+          "https://buddhi-group-be.onrender.com/crime_type_by_department",
+          {
             crime_type: selectedFilter.crime_type,
-            variable: selectedFilter.variable,
-          }),
-          signal: controller.signal,
-        }),
+            variable,
+          }
+        )
+      );
+
+      const [yearResult, departmentResult] = await Promise.all([
+        Promise.all(YearsPromise),
+        Promise.all(DepartmentPromise),
       ]);
 
-      if (!yearsRes.ok || !deptRes.ok) throw new Error("Failed to fetch initial crime data");
+      setCrimeByYears({
+        gender: yearResult[0]?.data || [],
+        age_group: yearResult[1]?.data || [],
+        weapon_type: yearResult[2]?.data || [],
+      });
 
-      const [years, department] = await Promise.all([yearsRes.json(), deptRes.json()]);
-      setCrimeByYears(years?.data || []);
-      setCrimeByDepartment(department?.data || []);
+      setCrimeByDepartment({
+        gender: departmentResult[0]?.data || [],
+        age_group: departmentResult[1]?.data || [],
+        weapon_type: departmentResult[2]?.data || [],
+      });
     } catch (err) {
       if (err.name !== "AbortError") {
         setError(err.message);
-        console.error("❌ Fetch error:", err);
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchMonths = async (year) => {
+  // 🔹 Fetch months
+  const fetchMonths = async (filter) => {
+    if (!filter.year) return;
     try {
       setLoading(true);
-      const res = await fetch("https://buddhi-group-be.onrender.com/crime_type_by_months", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          crime_type: selectedFilter.crime_type,
-          variable: selectedFilter.variable,
-          year,
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to fetch months data");
-      const data = await res.json();
+      const data = await fetchWithCache(
+        "https://buddhi-group-be.onrender.com/crime_type_by_months",
+        {
+          crime_type: filter.crime_type,
+          variable: filter.variable,
+          year: filter.year,
+        }
+      );
       setCrimeByMonths(data?.data || []);
     } catch (err) {
       console.error("❌ Fetch months error:", err);
@@ -95,20 +143,19 @@ const CrimeProvider = ({ children }) => {
     }
   };
 
+  // 🔹 Fetch municipalities
   const fetchMunicipalities = async (departmentCode) => {
+    if (!departmentCode) return;
     try {
       setLoading(true);
-      const res = await fetch("https://buddhi-group-be.onrender.com/crime_type_by_municipalities", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await fetchWithCache(
+        "https://buddhi-group-be.onrender.com/crime_type_by_municipalities",
+        {
           crime_type: selectedFilter.crime_type,
           variable: selectedFilter.variable,
           department_code: departmentCode,
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to fetch municipalities data");
-      const data = await res.json();
+        }
+      );
       setCrimeByMunicipalities(data?.data || []);
     } catch (err) {
       console.error("❌ Fetch municipalities error:", err);
@@ -117,19 +164,18 @@ const CrimeProvider = ({ children }) => {
     }
   };
 
-  // 🔹 Fetch municipalities when municiCode changes
+  // 🔹 Effect: fetch municipalities when municiCode changes
   useEffect(() => {
     if (location.pathname === "/crime" && municiCode) {
       fetchMunicipalities(municiCode);
     }
   }, [municiCode, location.pathname]);
 
-  // 🔹 Fetch initial data only if path is /crime
+  // 🔹 Effect: fetch initial data when /crime route
   useEffect(() => {
     if (location.pathname === "/crime") {
       fetchInitialData();
     } else {
-      // Cancel any ongoing request if path changes
       if (abortControllerRef.current) abortControllerRef.current.abort();
       setCrimeByYears([]);
       setCrimeByDepartment([]);
@@ -138,11 +184,24 @@ const CrimeProvider = ({ children }) => {
     }
   }, [selectedFilter, location.pathname]);
 
+  // 🔹 Cleanup on unmount
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, []);
+
+  // 🔹 Effect: fetch months when year is selected
+  useEffect(() => {
+    if (selectedFilter.year && location.pathname === "/crime") {
+      fetchMonths(selectedFilter);
+    }
+  }, [
+    selectedFilter.crime_type,
+    selectedFilter.year,
+    selectedFilter.variable,
+    location.pathname,
+  ]);
 
   return (
     <CrimeContext.Provider

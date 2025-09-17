@@ -7,9 +7,9 @@ import {
   getYears,
   months,
   CodeDetailedData
-} from '../data/data.js';
+} from '../../data/data.js';
 import '../style/Dropdowns.scss';
-import { CrimeContext , CrimeProvider } from '../contexts/CrimeContex.jsx';
+import { CrimeContext , CrimeProvider } from '../../contexts/CrimeContex.jsx';
 
 const Dropdowns = () => {
   const {selectedFilter, setSelectedFilter} = useContext(CrimeContext);

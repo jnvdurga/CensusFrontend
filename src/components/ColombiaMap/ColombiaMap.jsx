@@ -1,12 +1,12 @@
 import React, { useContext, useState } from "react";
-import DepartmentMap from "./MapDetail/DepartmentMap";
-import MunicipalityMap from "./MapDetail/MunicipalityMap";
-import ClassMap from "./MapDetail/ClassMap";
-import RuralSectorMap from "./MapDetail/RuralSectorMap";
-import RuralAreaMap from "./MapDetail/RuralAreaMap";
-import UrbanSectorMap from "./MapDetail/UrbanSectionMap";
-import ZoneMap from "./MapDetail/ZoneMap";
-import { MunicipalityContext } from "../contexts/MunicipalityContext";
+import DepartmentMap from "../MapDetail/DepartmentMap";
+import MunicipalityMap from "../MapDetail/MunicipalityMap";
+import ClassMap from "../MapDetail/ClassMap";
+import RuralSectorMap from "../MapDetail/RuralSectorMap";
+import RuralAreaMap from "../MapDetail/RuralAreaMap";
+import UrbanSectorMap from "../MapDetail/UrbanSectionMap";
+import ZoneMap from "../MapDetail/ZoneMap";
+import { MunicipalityContext } from "../../contexts/MunicipalityContext";
 
 
 function ColombiaMap() {

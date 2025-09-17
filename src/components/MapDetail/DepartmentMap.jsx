@@ -128,7 +128,7 @@ export default function DepartmentMap({ onSelect }) {
     const map = new Map();
     const data =
       viewMode === "crime"
-        ? crimeByDepartment
+        ? crimeByDepartment?.gender
         : viewMode === "indicator"
         ? indicator
         : viewMode === "primary"

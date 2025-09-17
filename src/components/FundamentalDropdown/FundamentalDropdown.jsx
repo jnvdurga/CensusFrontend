@@ -1,7 +1,7 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { crimeTypes } from '../data/data';
-import "../style/Fundamental.scss";
-import { CrimeContext } from '../contexts/CrimeContex';
+import { crimeTypes } from '../../data/data';
+import "./Fundamental.scss";
+import { CrimeContext } from '../../contexts/CrimeContex';
 
 function FundamentalDropdown() {
   const { selectedFilter, setSelectedFilter } = useContext(CrimeContext);

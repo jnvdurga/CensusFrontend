@@ -2,11 +2,11 @@
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-import Header from "./components/Header";
-import CrimePage from "./pages/CrimePage";
-import DatasetPage from "./pages/DatasetPage";
-import IndicatorPage from "./pages/IndicatorPage";
-import MapAreaDetails from "./components/MapAreaDetails";
+import Header from "./components/Header/Header";
+import CrimePage from "./pages/CrimePage/CrimePage";
+import DatasetPage from "./pages/DataSetPage/DatasetPage";
+import IndicatorPage from "./pages/IndicatorePage/IndicatorPage";
+import MapAreaDetails from "./components/MapAreaDetails/MapAreaDetails";
 import "../src/App.scss";
 
 import { CrimeProvider } from "./contexts/CrimeContex";

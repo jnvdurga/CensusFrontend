@@ -115,8 +115,6 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
   const [features, setFeatures] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  console.log(indicator)
-  console.log(crimeByMunicipalities)
   // Fetch municipality boundaries
   useEffect(() => {
     if (!departmentCode) return;

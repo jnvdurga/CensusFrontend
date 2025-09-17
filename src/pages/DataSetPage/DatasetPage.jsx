@@ -1,6 +1,6 @@
 import React from 'react';
-import DataCard from '../components/DataCard';
-import "../style/Dataset.scss" // Assuming you have a stylesheet for this page
+import DataCard from '../../components/DataCard/DataCard';
+import "./Dataset.scss" // Assuming you have a stylesheet for this page
 
 const Dataset = () => {
   return (
@@ -13,7 +13,7 @@ const Dataset = () => {
         <DataCard title="Rural Population" value="20%" />
       </div>
     </div>
-  );
+  );  
 };
 
 export default Dataset;

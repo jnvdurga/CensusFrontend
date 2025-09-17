@@ -1,10 +1,10 @@
 import React, { useContext, useState } from 'react';
-import '../style/IndicatorPage.scss';
+import './IndicatorPage.scss';
 import { useNavigate } from 'react-router-dom';
-import columbia from '../assets/colambia.jpg';
-import lineChart from '../assets/line_chart.png';
-import { useViewMode } from '../contexts/ViewMode';
-import { IndicatorContext } from '../contexts/IndicatorContext';
+import columbia from '../../assets/colambia.jpg';
+import lineChart from '../../assets/line_chart.png';
+import { useViewMode } from '../../contexts/ViewMode';
+import { IndicatorContext } from '../../contexts/IndicatorContext';
 
 function IndicatorPage() {
   const navigate = useNavigate();

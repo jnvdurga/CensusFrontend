@@ -1,5 +1,5 @@
 import React, { useState, useContext } from "react";
-import ColombiaMap from "./ColombiaMap";
+import ColombiaMap from "../ColombiaMap/ColombiaMap";
 import {
   Drawer,
   List,
@@ -10,10 +10,10 @@ import {
   IconButton,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import "../style/MapAreaDetails.scss";
-import { IndicatorContext } from "../contexts/IndicatorContext";
-import { PrimaryIndicatorContext } from "../contexts/PrimaryIndicatorContext";
-import { useViewMode } from "../contexts/ViewMode";
+import "./MapAreaDetails.scss";
+import { IndicatorContext } from "../../contexts/IndicatorContext";
+import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
+import { useViewMode } from "../../contexts/ViewMode";
 
 const fundamentalIndicators = [
   { key: "dwelling_count", label: "Total number of dwellings" },

@@ -1,5 +1,5 @@
 import React from 'react';
-import '../style/DataCard.scss';
+import './DataCard.scss';
 
 const DataCard = () => {
   return (
