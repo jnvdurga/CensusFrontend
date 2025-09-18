@@ -58,7 +58,6 @@ function CrimePage() {
       ]),
     [crimeByYears.gender]
   );
-console.log(GenderchartData)
   const GenderByMonthchartData = useMemo(
     () =>
       transformBreakdownData(crimeByMonths, "gender", [
@@ -66,7 +65,7 @@ console.log(GenderchartData)
         "FEMENINO",
         "NO REPORTADO",
       ]),
-    []
+    [crimeByMonths]
   );
 
   const AgeGroupchartData = useMemo(
