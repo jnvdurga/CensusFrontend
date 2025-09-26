@@ -3,10 +3,12 @@ import { MapContainer, TileLayer, GeoJSON, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useViewMode } from "../../contexts/ViewMode";
-import { IndicatorContext } from "../../contexts/IndicatorContext";
 import { MunicipalityContext } from "../../contexts/MunicipalityContext";
 import { CrimeContext } from "../../contexts/CrimeContex";
 import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
+import { useSelector } from "react-redux";
+import {setDepartmentCode} from "../../store/Slices/globalSlice"
+import { dispatch } from "d3";
 
 // Normalize codes consistently
 const normalizeCode = (code) => {
@@ -42,6 +44,7 @@ const getPrimaryColor = (value) => {
   if (value > 10) return "#f4a582";
   return "#fddbc7";
 };
+
 // 🔹 Legend Component
 const Legend = ({ type }) => {
   const map = useMap();
@@ -52,11 +55,12 @@ const Legend = ({ type }) => {
       let ranges = [];
       if (type === "indicator") {
         ranges = [
-          { color: "#084081", label: "> 3,000,000" },
-          { color: "#0868AC", label: "2,000,000 - 3,000,000" },
-          { color: "#2B8CBE", label: "1,000,000 - 2,000,000" },
-          { color: "#4EB3D3", label: "500,000 - 1,000,000" },
-          { color: "#A8DDB5", label: "0 - 500,000" },
+          { color: "#084081", label: "> 200,000" },
+          { color: "#0868AC", label: "100,000 - 200,000" },
+          { color: "#2B8CBE", label: "50,000 - 100,000" },
+          { color: "#4EB3D3", label: "20,000 - 50,000" },
+          { color: "#7BCCC4", label: "10,000 - 20,000" },
+          { color: "#BAE4BC", label: "0 - 10,000" },
         ];
       } else if (type === "primary") {
         ranges = [
@@ -68,11 +72,11 @@ const Legend = ({ type }) => {
         ];
       } else if (type === "crime") {
         ranges = [
-          { color: "#FF0000", label: "> 100,000" },
-          { color: "#FF7F00", label: "60,000 - 100,000" },
-          { color: "#FFB84D", label: "30,000 - 60,000" },
-          { color: "#FFFF99", label: "1,000 - 30,000" },
-          { color: "#FFFFFF", label: "0 - 1,000" },
+          { color: "#FF0000", label: "> 1,000" },
+          { color: "#FF7F00", label: "500 - 1,000" },
+          { color: "#FFB84D", label: "50 - 500" },
+          { color: "#FFFF99", label: "10 - 50" },
+          { color: "#FFFFFF", label: "0 - 10" },
         ];
       }
 
@@ -91,6 +95,7 @@ const Legend = ({ type }) => {
   }, [map, type]);
   return null;
 };
+
 // Fit map to features
 function MapRecenter({ features }) {
   const map = useMap();
@@ -105,16 +110,18 @@ function MapRecenter({ features }) {
 
 function MunicipalityMap({ departmentCode, onSelect, onBack }) {
   const { viewMode } = useViewMode();
-  const { indicator, loading: indicatorLoading } = useContext(IndicatorContext);
   const { crimeByMunicipalities } = useContext(CrimeContext);
-  const {
-    primaryIndicator,
-    cancelFetch,
-  } = useContext(PrimaryIndicatorContext);
+  const { primaryIndicator } = useSelector((state)=>state.primeryIndicator);
   const { selectedMunicipalities } = useContext(MunicipalityContext);
+
+  // ✅ use fundamental slice instead of IndicatorContext
+  const { fundamentalIndicator, loading: fundamentalLoading, error: fundamentalError } =
+    useSelector((state) => state.fundamentlIndicator);
+
   const [features, setFeatures] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
   // Fetch municipality boundaries
   useEffect(() => {
     if (!departmentCode) return;
@@ -142,11 +149,9 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
     if (!selectedMunicipalities || selectedMunicipalities.length === 0)
       return "Unknown";
 
-    // Access the first department object
     const departmentObj = selectedMunicipalities[0];
     if (!departmentObj?.municipalities) return "Unknown";
 
-    // Find the municipality by code
     const municipality = departmentObj.municipalities.find(
       (m) => normalizeCode(m.code) === normalizeCode(featureCode)
     );
@@ -154,37 +159,36 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
     return municipality ? municipality.name : "Unknown";
   };
 
-  // Map indicator totals
+  // useEffect(() => {
+  //   if (viewMode !== "primary") cancelFetch();
+  // }, [viewMode, cancelFetch]);
 
-  useEffect(() => {
-    if (viewMode !== "primary") cancelFetch();
-  }, [viewMode, cancelFetch]);
-
-  // Memoized value map based on viewMode
-  // 1. In useMemo
+  // Memoized value map
   const valueMap = useMemo(() => {
     const map = new Map();
-let data;
+    let data;
 
-switch (viewMode) {
-  case "crime":
-    data = crimeByMunicipalities;
-    break;
-  case "indicator":
-    data = indicator;
-    break;
-  case "primary":
-    data = primaryIndicator;
-    break;
-  default:
-    data = [];
-}
-console.log(data)
+    switch (viewMode) {
+      case "crime":
+        data = crimeByMunicipalities;
+        break;
+      case "indicator":
+        data = fundamentalIndicator; // ✅ from Redux slice
+        break;
+      case "primary":
+        data = primaryIndicator;
+        break;
+      default:
+        data = [];
+    }
 
     if (Array.isArray(data)) {
       data.forEach((entry) => {
         const code = normalizeCode(
-          entry.muncipality_code ?? entry.code ?? entry.MPIO_CCDGO ?? entry.municipality_code
+          entry.muncipality_code ??
+          entry.code ??
+          entry.MPIO_CCDGO ??
+          entry.municipality_code
         );
         if (code) {
           map.set(code, entry.total ?? entry.value ?? 0);
@@ -192,7 +196,7 @@ console.log(data)
       });
     }
     return map;
-  }, [viewMode, indicator, primaryIndicator, crimeByMunicipalities]);
+  }, [viewMode, fundamentalIndicator, primaryIndicator, crimeByMunicipalities]);
 
   const style = (feature) => {
     const code = normalizeCode(feature.properties.MPIO_CCDGO);
@@ -212,19 +216,26 @@ console.log(data)
       fillOpacity: 0.7,
     };
   };
+
   const handleSelect = (feature) => {
     if (onSelect) onSelect(feature.properties.MPIO_CCDGO);
   };
 
+  const handelBacktoDepartment = ()=>{
+    onBack()
+    dispatch(setDepartmentCode(null))
+  }
+
   // UI states
   if (!departmentCode) return <p>Please select a department first.</p>;
-  if (loading || indicatorLoading) return <p>Loading map data...</p>;
-  if (error) return <p style={{ color: "red" }}>Error: {error}</p>;
+  if (loading || fundamentalLoading) return <p>Loading map data...</p>;
+  if (error || fundamentalError)
+    return <p style={{ color: "red" }}>Error: {error || fundamentalError}</p>;
   if (!features.length) return <p>No municipalities found.</p>;
 
   return (
     <div>
-      <button onClick={onBack} style={{ marginBottom: "10px" }}>
+      <button onClick={handelBacktoDepartment()} style={{ marginBottom: "10px" }}>
         Back to Departments
       </button>
 
@@ -245,9 +256,10 @@ console.log(data)
         <Legend type={viewMode} />
 
         {features.map((feature, idx) => {
-          const code = normalizeCode(feature.properties.MPIO_CDPMP); // This is the code to match
-          const codeforname = normalizeCode(feature.properties.MPIO_CDPMP); ;
-          const total = valueMap.get(normalizeCode(feature.properties.MPIO_CCDGO)
+          const code = normalizeCode(feature.properties.MPIO_CDPMP);
+          const codeforname = normalizeCode(feature.properties.MPIO_CDPMP);
+          const total = valueMap.get(
+            normalizeCode(feature.properties.MPIO_CCDGO)
           );
 
           return (
@@ -258,9 +270,7 @@ console.log(data)
             >
               <Popup>
                 <div style={{ minWidth: "200px" }}>
-                  {/* Use the utility function to get the municipality name */}
                   <strong>{getMunicipalityName(codeforname)}</strong>
-
                   <br />
                   {total != null ? (
                     <p>Total: {total.toLocaleString()}</p>

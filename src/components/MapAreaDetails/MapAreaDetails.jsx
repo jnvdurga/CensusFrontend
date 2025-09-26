@@ -11,9 +11,19 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import "./MapAreaDetails.scss";
+
 import { IndicatorContext } from "../../contexts/IndicatorContext";
-import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
 import { useViewMode } from "../../contexts/ViewMode";
+
+import { useDispatch, useSelector } from "react-redux";
+import {
+  setFilters,
+  fetchPrimaryIndicator,
+  clearPrimaryIndicator,
+} from "../../store/Slices/PrimeryIndicatorSlice";
+
+import {setFundamentalFilters , clearFundamentalIndicator, fetchFundamentalIndicator } from "../../store/Slices/FundamentalIndicaotrSlice"
+// import { fromMainValueToError } from "recharts/types/state/selectors/axisSelectors";
 
 const fundamentalIndicators = [
   { key: "dwelling_count", label: "Total number of dwellings" },
@@ -85,45 +95,59 @@ const primaryIndicators = [
 function MapAreaDetails() {
   const [openFundamental, setOpenFundamental] = useState(false);
   const [openPrimary, setOpenPrimary] = useState(false);
-  const { setViewMode ,viewMode } = useViewMode();
+  const { setViewMode, viewMode } = useViewMode();
 
+
+  const dispatch = useDispatch();
   const {
-    filters,
-    setIndicatoreFilters,
-    cancelFetch: cancelFundamental,
-  } = useContext(IndicatorContext);
-  const { setFilters, cancelFetch: cancelPrimary } = useContext(
-    PrimaryIndicatorContext
-  );
+    filters: primaryFilters,
+    primaryIndicator,
+    loading,
+    error,
+  } = useSelector((state) => state.primeryIndicator);
+  const {
+    filters :fundamentalFilters,
+    // fundamentalIndicators,
+    
+
+  } = useSelector((state)=>state.fundamentlIndicator)
+
+  const { departmentCode } = useSelector((state) => state.global);
 
   const toggleFundamental = () => setOpenFundamental((prev) => !prev);
-  const togglePrimary = () => setOpenPrimary((prev) => !prev);
+
+  const togglePrimary = () => {
+    setOpenPrimary((prev) => !prev);
+    
+  };
 
 const handleClickIndicator = (item, type) => {
   if (type === "fundamental") {
-    // Only cancel primary if the current view is not 'indicator'
-    if (viewMode !== "indicator") {
-      cancelPrimary();
-    }
-    // Fetch fundamental indicator
-    setIndicatoreFilters({ ...filters, column: item.key });
+  
+    dispatch(
+      fetchFundamentalIndicator({
+        column:item.key,
+        departmentCode:departmentCode || null
+      })
+    )
     setViewMode("indicator");
   } else if (type === "primary") {
-    // Only cancel fundamental if the current view is not 'primary'
-    if (viewMode !== "primary") {
-      cancelFundamental();
-    }
-    // Fetch primary indicator
-    setFilters({ ...filters, column: item.key });
+    // Pass column from drawer, departmentCode may be null
+    dispatch(
+      fetchPrimaryIndicator({
+        column: item.key,
+        departmentCode: departmentCode || null,
+      })
+    );
     setViewMode("primary");
   }
 };
 
-
-
   const renderIndicatorList = (items, type) => (
+    
     <List>
-      {items.map((item, index) => (
+      {items?.map((item, index) => (
+        
         <ListItem
           key={index}
           divider
@@ -188,6 +212,9 @@ const handleClickIndicator = (item, type) => {
             <Typography variant="h6" gutterBottom>
               Primary Indicators
             </Typography>
+
+            {loading && <Typography>Loading...</Typography>}
+            {error && <Typography color="error">{error}</Typography>}
             {renderIndicatorList(primaryIndicators, "primary")}
           </div>
         </Drawer>

@@ -4,9 +4,12 @@ import { useGeoDataLoader } from "./GeoDataLoader";
 import Loader from "../Loader";
 import { IndicatorContext } from "../../contexts/IndicatorContext";
 import { CrimeContext } from "../../contexts/CrimeContex";
-import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
+// import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
 import { useViewMode } from "../../contexts/ViewMode";
+import { useDispatch , useSelector } from "react-redux";
+import {fetchPrimaryIndicator , setFilters} from "../../store/Slices/PrimeryIndicatorSlice"
 import L from "leaflet";
+import { setDepartmentCode } from "../../store/Slices/globalSlice";
 
 // 🔹 Helpers
 const normalizeCode = (c) => (c ? String(c).padStart(2, "0") : "");
@@ -102,26 +105,32 @@ export default function DepartmentMap({ onSelect }) {
 
   const { viewMode } = useViewMode();
   
-  const {
-    setIndicatoreFilters,
-    indicator,
-    loading: indicatorLoading,
-    error: indicatorError,
-  } = useContext(IndicatorContext);
+  // const {
+  //   setIndicatoreFilters,
+  //   indicator,
+  //   loading: indicatorLoading,
+  //   error: indicatorError,
+  // } = useContext(IndicatorContext);
+  const {fundamentalIndicator , loading:fundamentalLoading , error:fundamentalError ,setFundamentalFilters}  = useSelector(state=>state.fundamentlIndicator)
   const { crimeByDepartment, SetMuniciCode } = useContext(CrimeContext);
 
-  const {
-    primaryIndicator,
-    loading: primaryLoading,
-    error: primaryError,
-    cancelFetch,
-    setFilters,
-  } = useContext(PrimaryIndicatorContext);
+
+  const dispatch = useDispatch() 
+const { primaryIndicator, loading: primaryLoading, filters: primaryFilters, error: primaryError } = 
+  useSelector(state => state.primeryIndicator);
 
   // Cancel primary fetch when viewMode changes
-  useEffect(() => {
-    if (viewMode !== "primary") cancelFetch();
-  }, [viewMode, cancelFetch]);
+useEffect(() => {
+  if (viewMode === "primary" && primaryFilters.column) {
+    dispatch(
+      fetchPrimaryIndicator({
+        column: primaryFilters.column,
+        departmentCode: primaryFilters.department_code || null,
+      })
+    );
+  }
+}, [viewMode, primaryFilters.column, primaryFilters.department_code, dispatch]);
+
 
   // Memoized value map based on viewMode
   const valueMap = useMemo(() => {
@@ -130,7 +139,7 @@ export default function DepartmentMap({ onSelect }) {
       viewMode === "crime"
         ? crimeByDepartment?.gender
         : viewMode === "indicator"
-        ? indicator
+        ? fundamentalIndicator
         : viewMode === "primary"
         ? primaryIndicator
         : null;
@@ -144,17 +153,18 @@ export default function DepartmentMap({ onSelect }) {
       });
     }
     return map;
-  }, [viewMode, indicator, primaryIndicator, crimeByDepartment]);
+  }, [viewMode, fundamentalIndicator, primaryIndicator, crimeByDepartment]);
 
   const mapType = viewMode;
 
-  const getErrorMessage = () => {
-    const err = geoError || indicatorError || primaryError;
-    if (!err) return null;
-    if (err instanceof Error) return err.message;
-    if (typeof err === "string") return err;
-    return "Unknown error";
-  };
+const getErrorMessage = () => {
+  const err = geoError || fundamentalError || primaryError;
+  if (!err) return null;
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  return "Unknown error";
+};
+
   const errorMessage = getErrorMessage();
 
   return (
@@ -174,7 +184,7 @@ export default function DepartmentMap({ onSelect }) {
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <Legend type={mapType} />
 
-        {(geoLoading || indicatorLoading || primaryLoading) && (
+        {(geoLoading  || primaryLoading) && (
           <div
             style={{
               position: "absolute",
@@ -235,17 +245,10 @@ export default function DepartmentMap({ onSelect }) {
                       onClick={() => {
                         onSelect(deptCodeRaw);
 
-                        if (viewMode === "indicator") {
-                          setIndicatoreFilters((prev) => ({
-                            ...prev,
-                            department_code: deptCodeRaw,
-                          }));
-                        } else if (viewMode === "primary") {
-                          setFilters((prev) => ({
-                            ...prev,
-                            department_code: deptCodeRaw,
-                          }));
-                        } else if (viewMode === "crime") {
+                        console.log(`clicked on popup ${deptCodeRaw}`)
+                         dispatch(setDepartmentCode(deptCodeRaw));
+                         
+                         if (viewMode === "crime") {
                           SetMuniciCode(deptCodeRaw);
                         }
                       }}

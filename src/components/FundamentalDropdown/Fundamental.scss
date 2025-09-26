@@ -1,8 +1,9 @@
 .fd-container{
    width: 100%;
-   height: 100%;
+   height: 8rem;
    display: flex;
    justify-content: center;
+   align-items: center;
    .dropdown-container{ 
     display: flex;
     flex-direction: row;
@@ -72,10 +73,11 @@
 
        }
     }
-    button ,
+    
     .button{
         flex: 0.1;
         height: 2.5rem;
+        
         background-color: var(--fd-button-bg-color, #007bff);
         color: #fff;
         border: none;
@@ -84,10 +86,22 @@
         font-weight: 600;
         margin-top: 1.8rem;
         
+        
 
         &:hover{
             background-color: var(--fd-button-hover-bg-color, #0056b3);
         }
+    }
+    .filter-button{
+                background-color: var(--fd-button-bg-color, #007bff);                        color: #fff;
+                margin-top: 1.6rem;
+                font-weight: 600;
+
+        &:hover{
+            background-color: var(--fd-button-hover-bg-color, #0056b3);
+        }
+
+
     }
    }
 }

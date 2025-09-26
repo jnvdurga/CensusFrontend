@@ -12,7 +12,7 @@ import "../src/App.scss";
 import { CrimeProvider } from "./contexts/CrimeContex";
 import { IndicatoreProvider } from "./contexts/IndicatorContext";
 import { ViewModeProvider } from "./contexts/ViewMode";
-import { PrimaryIndicatorProvider } from "./contexts/PrimaryIndicatorContext";
+// import { PrimaryIndicatorProvider } from "./contexts/PrimaryIndicatorContext";
 import { MunicipalityProvider } from "./contexts/MunicipalityContext";
 
 function App() {
@@ -20,8 +20,8 @@ function App() {
     <BrowserRouter>
       <ViewModeProvider>
         <CrimeProvider>
-          <PrimaryIndicatorProvider>
-            <IndicatoreProvider>
+          
+            
               <MunicipalityProvider>
                 <Header />
                 <div className="main-content">
@@ -44,8 +44,8 @@ function App() {
                   </div>
                 </div>
               </MunicipalityProvider>
-            </IndicatoreProvider>
-          </PrimaryIndicatorProvider>
+            
+          
         </CrimeProvider>
       </ViewModeProvider>
     </BrowserRouter>

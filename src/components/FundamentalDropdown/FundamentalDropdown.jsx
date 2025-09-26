@@ -40,7 +40,7 @@ function FundamentalDropdown() {
           </select>
         </div>
 
-        <div className='fd-veriable'>
+        {/* <div className='fd-veriable'>
           <label className='fd-label'>Variable</label>
           <select
             className='fd-select'
@@ -52,9 +52,9 @@ function FundamentalDropdown() {
             <option value='age_group'>Age-Group</option>
             <option value='weapons_types'>Weapons</option>
           </select>
-        </div>
+        </div> */}
 
-        <button onClick={FilterSubmit}>Apply Filter</button>
+        <button onClick={FilterSubmit} className='filter-button'>Apply Filter</button>
       </div>
     </div>
   );

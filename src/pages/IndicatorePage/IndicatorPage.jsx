@@ -9,15 +9,15 @@ import { IndicatorContext } from '../../contexts/IndicatorContext';
 function IndicatorPage() {
   const navigate = useNavigate();
   const { setViewMode } = useViewMode();
-  const {setIndicatoreFilters} = useContext(IndicatorContext)
+  // const {setIndicatoreFilters} = useContext(IndicatorContext)
 
   // Card click handlers update view mode and route
   const handleIndicatorClick = () => {
     setViewMode('indicator'); // Set mode to indicator
-    setIndicatoreFilters((prv)=>({
-      ...prv,
-      department_code: null
-    }))
+    // setIndicatoreFilters((prv)=>({
+    //   ...prv,
+    //   department_code: null
+    // }))
     navigate('/map-area-details');
 
   };
