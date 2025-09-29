@@ -1,12 +1,4 @@
-import React, {
-  useRef,
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useContext,
-} from "react";
-import { startTransition } from "react";
+import React, { useRef, useState, useEffect, useCallback, useMemo, startTransition } from "react";
 import {
   BarChart,
   Bar,
@@ -14,14 +6,14 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  LabelList,
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { DefaultLabel } from "../../utils/labelUtils";
 import "./ReusableStackedBarChart.css";
 import { downloadChartAsPDF } from "../../utils/DownloadPdf";
-import { CrimeContext } from "../../contexts/CrimeContex";
+import { useDispatch } from "react-redux";
+import { fetchCrimeByMonths } from "../../store/Slices/MonthCrimeSlice";
+
 // Transform functions
 export const transformBreakdownData = (rawData, labelKey, allKeys = []) =>
   rawData?.map((entry) => {
@@ -43,33 +35,31 @@ export const transformDataforDepartment = (data, labelKey) =>
   });
 
 // Tooltip component
-const CustomTooltip = React.memo(
-  ({ active, payload, memoizedKeys, memoizedColors }) => {
-    if (!active || !payload || !payload.length) return null;
-    const rowData = payload[0].payload;
+const CustomTooltip = React.memo(({ active, payload, memoizedKeys, memoizedColors }) => {
+  if (!active || !payload || !payload.length) return null;
+  const rowData = payload[0].payload;
 
-    return (
-      <div
-        style={{
-          backgroundColor: "#fff",
-          border: "1px solid #ccc",
-          padding: 10,
-          borderRadius: 4,
-          minWidth: 200,
-        }}
-      >
-        <p>
-          <strong>{rowData.department || rowData.year || rowData.month}</strong>
+  return (
+    <div
+      style={{
+        backgroundColor: "#fff",
+        border: "1px solid #ccc",
+        padding: 10,
+        borderRadius: 4,
+        minWidth: 200,
+      }}
+    >
+      <p>
+        <strong>{rowData.department || rowData.year || rowData.month}</strong>
+      </p>
+      {memoizedKeys.map((key, i) => (
+        <p key={key} style={{ color: memoizedColors[i] || "#8884d8" }}>
+          {key}: {rowData[key] || 0}
         </p>
-        {memoizedKeys.map((key, i) => (
-          <p key={key} style={{ color: memoizedColors[i] || "#8884d8" }}>
-            {key}: {rowData[key] || 0}
-          </p>
-        ))}
-      </div>
-    );
-  }
-);
+      ))}
+    </div>
+  );
+});
 
 const ReusableStackedBarChart = ({
   data,
@@ -86,13 +76,13 @@ const ReusableStackedBarChart = ({
   btn,
   isYearView,
   setIsYearView,
-  
+  variable,
 }) => {
   const chartContainerRef = useRef();
   const clickTimeoutRef = useRef(null);
   const [showBtn, setShowBtn] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
-  const { setSelectedFilter } = useContext(CrimeContext);
+  const dispatch = useDispatch();
 
   const transformedData = useMemo(() => {
     if (!data || !keys) return [];
@@ -102,43 +92,38 @@ const ReusableStackedBarChart = ({
   const memoizedKeys = useMemo(() => keys || [], [keys]);
   const memoizedColors = useMemo(() => colors || [], [colors]);
 
-  // Scroll detection (no throttle needed)
+  // Scroll detection
   useEffect(() => {
     const checkScrollable = () => {
       if (chartContainerRef.current) {
         setIsScrollable(
-          chartContainerRef.current.scrollWidth >
-            chartContainerRef.current.clientWidth
+          chartContainerRef.current.scrollWidth > chartContainerRef.current.clientWidth
         );
       }
     };
     checkScrollable();
     const resizeObserver = new ResizeObserver(checkScrollable);
-    if (chartContainerRef.current)
-      resizeObserver.observe(chartContainerRef.current);
+    if (chartContainerRef.current) resizeObserver.observe(chartContainerRef.current);
     return () => resizeObserver.disconnect();
   }, [transformedData]);
 
+  // 🔹 Updated handleClick using Redux
   const handleClick = useCallback(
-    (data) => {
+    (barData) => {
       if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
+
       requestAnimationFrame(() => {
         setShowBtn(true);
 
-        // Only call if provided
         if (typeof setIsYearView === "function") {
           startTransition(() => setIsYearView(false));
         }
 
-        if (setSelectedFilter) {
-          setSelectedFilter((prev) => ({
-            ...prev,
-            year: data.year, // ✅ Correct way to get year
-          }));
-        }
+        // Dispatch month-wise fetch directly from Redux
+        dispatch(fetchCrimeByMonths({ year: barData.year, variable }));
       });
     },
-    [setIsYearView, setSelectedFilter]
+    [dispatch, setIsYearView, variable]
   );
 
   if (!transformedData.length)
@@ -181,19 +166,14 @@ const ReusableStackedBarChart = ({
             }}
             onClick={() => {
               setShowBtn(false);
-              if (typeof setIsYearView === "function") {
-                setIsYearView(true);
-              }
+              if (typeof setIsYearView === "function") setIsYearView(true);
             }}
           >
             {btn || "Back"}
           </button>
         )}
         <h3>{heading}</h3>
-        <button
-          className="download-btn"
-          onClick={() => downloadChartAsPDF(chartContainerRef, heading)}
-        >
+        <button className="download-btn" onClick={() => downloadChartAsPDF(chartContainerRef, heading)}>
           📥 Download PDF
         </button>
       </div>
@@ -212,58 +192,24 @@ const ReusableStackedBarChart = ({
         }}
       >
         <ResponsiveContainer
-          height={
-            scrollable && layout === "vertical"
-              ? transformedData.length * barSize * 1.2
-              : "100%"
-          }
+          height={scrollable && layout === "vertical" ? transformedData.length * barSize * 1.2 : "100%"}
           width={isScrollable ? transformedData.length * barSize * 1.5 : "100%"}
         >
-          <BarChart
-            data={transformedData}
-            layout={layout}
-            margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
-            barGap={3}
-          >
+          <BarChart data={transformedData} layout={layout} margin={{ top: 20, right: 30, left: 20, bottom: 40 }} barGap={3}>
             <CartesianGrid strokeDasharray="3 3" />
             {layout === "horizontal" ? (
               <>
-                <XAxis
-                  dataKey={xKey}
-                  tick={{ fontSize: 16 }}
-                  interval={0}
-                  angle={isScrollable ? -45 : 0}
-                  textAnchor={isScrollable ? "end" : "middle"}
-                  height={isScrollable ? 80 : 20}
-                />
+                <XAxis dataKey={xKey} tick={{ fontSize: 16 }} interval={0} angle={isScrollable ? -45 : 0} textAnchor={isScrollable ? "end" : "middle"} height={isScrollable ? 80 : 20} />
                 <YAxis domain={[0, "dataMax + 10"]} tick={{ fontSize: 16 }} />
               </>
             ) : (
               <>
-                <YAxis
-                  type="category"
-                  dataKey={yKey}
-                  barSize={barSize}
-                  tick={{ fontSize: 14 }}
-                  width={80}
-                />
-                <XAxis
-                  type="number"
-                  domain={[0, "dataMax + 10"]}
-                  tick={{ fontSize: 16 }}
-                  {...xAxisProps}
-                />
+                <YAxis type="category" dataKey={yKey} barSize={barSize} tick={{ fontSize: 14 }} width={80} />
+                <XAxis type="number" domain={[0, "dataMax + 10"]} tick={{ fontSize: 16 }} {...xAxisProps} />
               </>
             )}
 
-            <Tooltip
-              content={
-                <CustomTooltip
-                  memoizedKeys={memoizedKeys}
-                  memoizedColors={memoizedColors}
-                />
-              }
-            />
+            <Tooltip content={<CustomTooltip memoizedKeys={memoizedKeys} memoizedColors={memoizedColors} />} />
             <Legend />
 
             {memoizedKeys.map((key, i) => (
@@ -272,16 +218,8 @@ const ReusableStackedBarChart = ({
                 dataKey={key}
                 stackId="a"
                 fill={memoizedColors[i] || "#8884d8"}
-                onClick={(barData) => handleClick(barData)}
-              >
-                {/* <LabelList
-                  dataKey={key}
-                  content={(props) =>
-                    labelConfig ? labelConfig({ ...props }) : DefaultLabel({ ...props })
-                  }
-                  fill={memoizedColors[i] || "#8884d8"}
-                /> */}
-              </Bar>
+                onClick={handleClick} // Pass variable via prop
+              />
             ))}
           </BarChart>
         </ResponsiveContainer>

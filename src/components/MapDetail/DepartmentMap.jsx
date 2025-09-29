@@ -3,7 +3,6 @@ import { MapContainer, TileLayer, GeoJSON, Popup, useMap } from "react-leaflet";
 import { useGeoDataLoader } from "./GeoDataLoader";
 import Loader from "../Loader";
 import { IndicatorContext } from "../../contexts/IndicatorContext";
-import { CrimeContext } from "../../contexts/CrimeContex";
 // import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
 import { useViewMode } from "../../contexts/ViewMode";
 import { useDispatch , useSelector } from "react-redux";

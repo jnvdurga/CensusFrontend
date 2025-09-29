@@ -1,36 +1,39 @@
-import React, { useState, useContext, useEffect } from 'react';
-import { crimeTypes } from '../../data/data';
+import React, { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { crimeTypes } from "../../data/data";
+import { setCrimeType, fetchCrimeByYears, fetchCrimeByDepartment } from "../../store/Slices/CrimeSlice";
 import "./Fundamental.scss";
-import { CrimeContext } from '../../contexts/CrimeContex';
 
 function FundamentalDropdown() {
-  const { selectedFilter, setSelectedFilter } = useContext(CrimeContext);
-  const [selectedCrimeType, setSelectedCrimeType] = useState(selectedFilter.crime_type);
-  const [selectedVariable, setSelectedVariable] = useState(selectedFilter.variable);
+  const dispatch = useDispatch();
 
+  // ✅ Get current crime type from Redux store
+  const crimeType = useSelector((state) => state.crime.crimeType);
+  const [selectedCrimeType, setSelectedCrimeType] = useState(crimeType);
+
+  // Sync local state when Redux state changes
   useEffect(() => {
-    setSelectedCrimeType(selectedFilter.crime_type);
-    setSelectedVariable(selectedFilter.variable);
-  }, [selectedFilter]);
+    setSelectedCrimeType(crimeType);
+  }, [crimeType]);
 
-  const FilterSubmit = (e) => {
+  const handleFilterSubmit = (e) => {
     e.preventDefault();
-    setSelectedFilter({
-      ...selectedFilter,
-      crime_type: selectedCrimeType,
-      variable: selectedVariable,
-    });
+    // ✅ Update Redux state
+    dispatch(setCrimeType(selectedCrimeType));
+    // ✅ Fetch updated data for years and departments
+    dispatch(fetchCrimeByYears());
+    dispatch(fetchCrimeByDepartment());
   };
 
   return (
-    <div className='fd-container'>
-      <div className='dropdown-container'>
+    <div className="fd-container">
+      <div className="dropdown-container">
         <div className="fd-crime-type">
-          <label className='fd-label'>Crime-Type</label>
+          <label className="fd-label">Crime-Type</label>
           <select
-            className='fd-select'
-            onChange={(e) => setSelectedCrimeType(e.target.value)}
+            className="fd-select"
             value={selectedCrimeType}
+            onChange={(e) => setSelectedCrimeType(e.target.value)}
           >
             {crimeTypes.map((crime) => (
               <option key={crime.crimeCode} value={crime.crimeType}>
@@ -40,21 +43,9 @@ function FundamentalDropdown() {
           </select>
         </div>
 
-        {/* <div className='fd-veriable'>
-          <label className='fd-label'>Variable</label>
-          <select
-            className='fd-select'
-            onChange={(e) => setSelectedVariable(e.target.value)}
-            value={selectedVariable}
-          >
-
-            <option value='gender'>Gender</option>
-            <option value='age_group'>Age-Group</option>
-            <option value='weapons_types'>Weapons</option>
-          </select>
-        </div> */}
-
-        <button onClick={FilterSubmit} className='filter-button'>Apply Filter</button>
+        <button onClick={handleFilterSubmit} className="filter-button">
+          Apply Filter
+        </button>
       </div>
     </div>
   );

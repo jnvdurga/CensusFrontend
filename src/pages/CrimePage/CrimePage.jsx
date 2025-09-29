@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect, useContext } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import "./Crimepage.scss";
 import FundamentalDropdown from "../../components/FundamentalDropdown/FundamentalDropdown";
 import ColombiaMap from "../../components/ColombiaMap/ColombiaMap";
@@ -7,12 +8,9 @@ import ReusableStackedBarChart, {
   transformBreakdownData,
   transformDataforDepartment,
 } from "../../components/BarChart/BarChart";
-import { DefaultLabel, CompactLabel ,PercentageLabel} from "../../utils/labelUtils";
-import {
+import { fetchCrimeByYears, fetchCrimeByDepartment } from "../../store/Slices/CrimeSlice";
+import { fetchCrimeByMonths } from "../../store/Slices/MonthCrimeSlice";
 
-  GenderByMonth,
-} from "../../data/FundamentaData";
-import { CrimeContext } from "../../contexts/CrimeContex";
 // Optimized LazyChart
 const LazyChart = ({ children }) => {
   const [isVisible, setIsVisible] = useState(false);
@@ -33,20 +31,33 @@ const LazyChart = ({ children }) => {
     return () => observer.disconnect();
   }, []);
 
-  return <div ref={ref} style={{ minHeight: "400px" }}>{isVisible ? children : <div style={{ height: "400px", display: "flex", justifyContent: "center", alignItems: "center" }}>Loading chart...</div>}</div>;
+  return (
+    <div ref={ref} style={{ minHeight: "400px" }}>
+      {isVisible ? children : <div style={{ height: "400px", display: "flex", justifyContent: "center", alignItems: "center" }}>Loading chart...</div>}
+    </div>
+  );
 };
 
 function CrimePage() {
+  const dispatch = useDispatch();
+  const { crimeByYears, crimeByDepartment } = useSelector((state) => state.crime);
+  const { data: crimeByMonths } = useSelector((state) => state.crimeByMonths);
+
   const [active, setActive] = useState("Fundamental");
   const [showContent, setShowContent] = useState("chart");
-  const {crimeByYears ,crimeByMonths, crimeByDepartment} = useContext(CrimeContext)
- 
+
   // Per-chart year/month toggle state
   const [yearViewState, setYearViewState] = useState({
     gender: true,
     ageGroup: true,
     weapons: true,
   });
+
+  // Fetch initial data
+  useEffect(() => {
+    dispatch(fetchCrimeByYears());
+    dispatch(fetchCrimeByDepartment());
+  }, [dispatch]);
 
   // Memoized chart data
   const GenderchartData = useMemo(
@@ -58,6 +69,7 @@ function CrimePage() {
       ]),
     [crimeByYears.gender]
   );
+
   const GenderByMonthchartData = useMemo(
     () =>
       transformBreakdownData(crimeByMonths, "gender", [
@@ -94,6 +106,7 @@ function CrimePage() {
     () => transformDataforDepartment(crimeByDepartment?.gender, "gender"),
     [crimeByDepartment?.gender]
   );
+
   const AgeByDepartmentData = useMemo(
     () => transformDataforDepartment(crimeByDepartment?.age_group, "age_group"),
     [crimeByDepartment?.age_group]
@@ -104,19 +117,13 @@ function CrimePage() {
     [crimeByDepartment?.weapon_type]
   );
 
-  // Utility to calculate max value for xAxis
-// Utility to calculate max value for xAxis safely
-const getMaxDomain = (data, keys) => {
-  if (!data || data.length === 0) return 0; // ✅ fallback when no data
-
-  return (
-    Math.max(
-      ...data.map((d) =>
-        keys.reduce((sum, k) => sum + (d[k] ?? 0), 0) // handle missing values
-      )
-    ) || 0
-  );
-};
+  // Utility to calculate max value for xAxis safely
+  const getMaxDomain = (data, keys) => {
+    if (!data || data.length === 0) return 0;
+    return Math.max(
+      ...data.map((d) => keys.reduce((sum, k) => sum + (d[k] ?? 0), 0))
+    ) || 0;
+  };
 
   return (
     <div>
@@ -163,7 +170,10 @@ const getMaxDomain = (data, keys) => {
                 variable="gender"
                 btn="Back to Year"
                 isYearView={yearViewState.gender}
-                setIsYearView={val => setYearViewState(prev => ({ ...prev, gender: val }))}
+                setIsYearView={(val) => setYearViewState(prev => ({ ...prev, gender: val }))}
+                onBarClick={(year, variable) => {
+                  dispatch(fetchCrimeByMonths({ year, variable }));
+                }}
               />
             </LazyChart>
 
@@ -177,8 +187,9 @@ const getMaxDomain = (data, keys) => {
                 layout="horizontal"
                 variable="age_group"
                 btn="Back to Year"
-              
-                
+                onBarClick={(year, variable) => {
+                  dispatch(fetchCrimeByMonths({ year, variable }));
+                }}
               />
             </LazyChart>
 
@@ -192,10 +203,13 @@ const getMaxDomain = (data, keys) => {
                 layout="horizontal"
                 variable="weapons_types"
                 btn="Back to Year"
-              
+                onBarClick={(year, variable) => {
+                  dispatch(fetchCrimeByMonths({ year, variable }));
+                }}
               />
             </LazyChart>
 
+            {/* Department Charts */}
             <LazyChart>
               <ReusableStackedBarChart
                 heading="Gender by Department"
@@ -218,9 +232,9 @@ const getMaxDomain = (data, keys) => {
             <LazyChart>
               <ReusableStackedBarChart
                 heading="Age Group by Department"
-                colors={["#8884d8", "#82ca9d", "#ffc658" ,"#FF0000"]}
+                colors={["#8884d8", "#82ca9d", "#ffc658", "#FF0000"]}
                 data={AgeByDepartmentData}
-                keys={[ "ADULTOS", "MENORES", "NO REPORTADO" ,"ADOLESCENTES",]}
+                keys={["ADOLESCENTES", "ADULTOS", "MENORES", "NO REPORTADO"]}
                 yKey="department"
                 layout="vertical"
                 scrollable
@@ -231,7 +245,6 @@ const getMaxDomain = (data, keys) => {
                   tickFormatter: val => val.toLocaleString(),
                 }}
                 btn="Back to Department"
-
               />
             </LazyChart>
 
@@ -240,7 +253,7 @@ const getMaxDomain = (data, keys) => {
                 heading="Weapon type by Department"
                 colors={["#8884d8", "#82ca9d", "#ffc658", "#FF0000"]}
                 data={WeaponByDepartmentData}
-                keys={["no_weapon","sharp_pointed_weapon", "blunt_object", "fire_arm",  ]}
+                keys={["no_weapon", "sharp_pointed_weapon", "blunt_object", "fire_arm"]}
                 yKey="department"
                 layout="vertical"
                 scrollable
@@ -251,13 +264,11 @@ const getMaxDomain = (data, keys) => {
                   tickFormatter: val => val.toLocaleString(),
                 }}
                 btn="Back to Department"
-
               />
-            </LazyChart> 
+            </LazyChart>
           </div>
         ) : (
           <div className="map"><ColombiaMap /></div>
-          
         )}
       </div>
     </div>

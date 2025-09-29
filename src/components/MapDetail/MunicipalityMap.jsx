@@ -4,19 +4,18 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useViewMode } from "../../contexts/ViewMode";
 import { MunicipalityContext } from "../../contexts/MunicipalityContext";
-import { CrimeContext } from "../../contexts/CrimeContex";
 import { PrimaryIndicatorContext } from "../../contexts/PrimaryIndicatorContext";
-import { useSelector } from "react-redux";
-import {setDepartmentCode} from "../../store/Slices/globalSlice"
-import { dispatch } from "d3";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchMuncipalityCrime } from "../../store/Slices/municipalitySlice";
+import { setDepartmentCode } from "../../store/Slices/globalSlice";
 
-// Normalize codes consistently
+// 🔹 Normalize municipality codes
 const normalizeCode = (code) => {
   if (!code) return "";
-  return parseInt(code.toString().trim(), 10); // remove leading zeros
+  return parseInt(code.toString().trim(), 10);
 };
 
-// Heatmap color functions
+// 🔹 Heatmap colors
 const getCrimeColor = (count) => {
   if (count == null) return "#FFFFFF";
   if (count > 1000) return "#FF0000";
@@ -45,7 +44,7 @@ const getPrimaryColor = (value) => {
   return "#fddbc7";
 };
 
-// 🔹 Legend Component
+// 🔸 Legend Component
 const Legend = ({ type }) => {
   const map = useMap();
   useEffect(() => {
@@ -53,6 +52,7 @@ const Legend = ({ type }) => {
     legend.onAdd = () => {
       const div = L.DomUtil.create("div", "info legend");
       let ranges = [];
+
       if (type === "indicator") {
         ranges = [
           { color: "#084081", label: "> 200,000" },
@@ -90,13 +90,14 @@ const Legend = ({ type }) => {
       });
       return div;
     };
+
     legend.addTo(map);
     return () => map.removeControl(legend);
   }, [map, type]);
   return null;
 };
 
-// Fit map to features
+// 🔸 Auto-fit map to features
 function MapRecenter({ features }) {
   const map = useMap();
   useEffect(() => {
@@ -109,20 +110,28 @@ function MapRecenter({ features }) {
 }
 
 function MunicipalityMap({ departmentCode, onSelect, onBack }) {
+  const dispatch = useDispatch();
   const { viewMode } = useViewMode();
-  const { crimeByMunicipalities } = useContext(CrimeContext);
-  const { primaryIndicator } = useSelector((state)=>state.primeryIndicator);
   const { selectedMunicipalities } = useContext(MunicipalityContext);
 
-  // ✅ use fundamental slice instead of IndicatorContext
+  // Redux: Fundamental and Primary indicators
+  const { primaryIndicator } = useSelector((state) => state.primeryIndicator);
   const { fundamentalIndicator, loading: fundamentalLoading, error: fundamentalError } =
     useSelector((state) => state.fundamentlIndicator);
 
-  const [features, setFeatures] = useState([]);
+  // Redux: Municipality Crime Data
+  const {
+    data: municipalityCrimeData,
+    loading: crimeLoading,
+    error: crimeError,
+  } = useSelector((state) => state.municipality);
+
+  // Local State
+    const [features, setFeatures] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Fetch municipality boundaries
+  // 🔸 Fetch municipality boundaries
   useEffect(() => {
     if (!departmentCode) return;
     setLoading(true);
@@ -145,6 +154,14 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
       });
   }, [departmentCode]);
 
+  // 🔸 Fetch municipality crime data from Redux when department changes
+  useEffect(() => {
+    if (departmentCode) {
+      dispatch(fetchMuncipalityCrime({ variable: "gender" }));
+    }
+  }, [departmentCode, dispatch]);
+
+  // 🔸 Get Municipality Name
   const getMunicipalityName = (featureCode) => {
     if (!selectedMunicipalities || selectedMunicipalities.length === 0)
       return "Unknown";
@@ -159,21 +176,17 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
     return municipality ? municipality.name : "Unknown";
   };
 
-  // useEffect(() => {
-  //   if (viewMode !== "primary") cancelFetch();
-  // }, [viewMode, cancelFetch]);
-
-  // Memoized value map
+  // 🔸 Value map for coloring
   const valueMap = useMemo(() => {
     const map = new Map();
     let data;
 
     switch (viewMode) {
       case "crime":
-        data = crimeByMunicipalities;
+        data = municipalityCrimeData;
         break;
       case "indicator":
-        data = fundamentalIndicator; // ✅ from Redux slice
+        data = fundamentalIndicator;
         break;
       case "primary":
         data = primaryIndicator;
@@ -196,8 +209,9 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
       });
     }
     return map;
-  }, [viewMode, fundamentalIndicator, primaryIndicator, crimeByMunicipalities]);
+  }, [viewMode, municipalityCrimeData, fundamentalIndicator, primaryIndicator]);
 
+  // 🔸 Feature styling
   const style = (feature) => {
     const code = normalizeCode(feature.properties.MPIO_CCDGO);
     const value = valueMap.get(code);
@@ -221,21 +235,23 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
     if (onSelect) onSelect(feature.properties.MPIO_CCDGO);
   };
 
-  const handelBacktoDepartment = ()=>{
-    onBack()
-    dispatch(setDepartmentCode(null))
-  }
+  const handleBackToDepartment = () => {
+    onBack();
+    dispatch(setDepartmentCode(null));
+  };
 
-  // UI states
+  // 🔸 UI states
   if (!departmentCode) return <p>Please select a department first.</p>;
-  if (loading || fundamentalLoading) return <p>Loading map data...</p>;
-  if (error || fundamentalError)
-    return <p style={{ color: "red" }}>Error: {error || fundamentalError}</p>;
+  if (loading || fundamentalLoading || crimeLoading) return <p>Loading map data...</p>;
+  if (error || fundamentalError || crimeError)
+    return <p style={{ color: "red" }}>
+      Error: {error || fundamentalError || crimeError}
+    </p>;
   if (!features.length) return <p>No municipalities found.</p>;
 
   return (
     <div>
-      <button onClick={handelBacktoDepartment()} style={{ marginBottom: "10px" }}>
+      <button onClick={handleBackToDepartment} style={{ marginBottom: "10px" }}>
         Back to Departments
       </button>
 
@@ -257,7 +273,7 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
 
         {features.map((feature, idx) => {
           const code = normalizeCode(feature.properties.MPIO_CDPMP);
-          const codeforname = normalizeCode(feature.properties.MPIO_CDPMP);
+          const codeForName = normalizeCode(feature.properties.MPIO_CDPMP);
           const total = valueMap.get(
             normalizeCode(feature.properties.MPIO_CCDGO)
           );
@@ -270,7 +286,7 @@ function MunicipalityMap({ departmentCode, onSelect, onBack }) {
             >
               <Popup>
                 <div style={{ minWidth: "200px" }}>
-                  <strong>{getMunicipalityName(codeforname)}</strong>
+                  <strong>{getMunicipalityName(codeForName)}</strong>
                   <br />
                   {total != null ? (
                     <p>Total: {total.toLocaleString()}</p>
